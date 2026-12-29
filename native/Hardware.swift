@@ -7,6 +7,7 @@ final class HardwareBar {
     let item = NSCustomTouchBarItem(identifier: .init("local.codex.strip"))
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 1004, height: 30))
     let dateLabel = NSTextField(labelWithString: "")
+    let yearLabel = NSTextField(labelWithString: "")
     let cat = RunningCat(frame: NSRect(x: 312, y: 0, width: 93, height: 30))
     var active = false
     var pickCat: (() -> Void)?
@@ -51,11 +52,13 @@ final class HardwareBar {
         var graph = strip.frame
         graph.size.width = strip.lock.frame.minX
         addTarget(styleButton, graph, "Choose Touch Bar style", #selector(openStyles))
-        dateLabel.frame = NSRect(x: controlsEnd + 97, y: 6, width: 56, height: 20)
-        dateLabel.alignment = .center
-        dateLabel.textColor = .white
-        dateLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        view.addSubview(dateLabel)
+        for (field, y) in [(dateLabel, 15), (yearLabel, 0)] {
+            field.frame = NSRect(x: controlsEnd + 97, y: y, width: 56, height: 15)
+            field.alignment = .center
+            field.textColor = field === dateLabel ? .white : muted
+            field.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+            view.addSubview(field)
+        }
         tick()
         item.view = view
         bar.templateItems = [item]
@@ -66,7 +69,10 @@ final class HardwareBar {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "d MMM"
-        dateLabel.stringValue = format.string(from: Date())
+        let now = Date()
+        dateLabel.stringValue = format.string(from: now)
+        format.dateFormat = "yyyy"
+        yearLabel.stringValue = format.string(from: now)
     }
 
     @objc func media(_ sender: NSButton) {

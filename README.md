@@ -16,7 +16,7 @@ See how much of your Codex quota you've used, check the context window, and adju
 
 ## Download and install
 
-**[Download thisplay 1.0.0 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.0/thisplay-1.0.0-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.0)
+**[Download thisplay 1.0.1 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.1/thisplay-1.0.1-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.1)
 
 Requires a MacBook Pro with a Touch Bar running macOS 14 or later. The universal disk image includes Apple silicon and Intel builds. No Terminal, Xcode or separate Node installation is needed.
 
@@ -50,7 +50,7 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 - Choose **06 Default macOS** to release the Touch Bar back to the system. Use the thisplay menu bar icon to restore a custom style. Your selection persists across launches.
 - Tap the cat to open **Choose a cat** with live Sprint and Original previews. The menu bar also has a **Choose Cat** command.
 - Choose a wordmark under **Logo** and a running animation under **Cat**. **Original** restores the first design in either menu.
-- The date next to the cat follows your Mac’s local time zone. The five left buttons adjust brightness, volume and mute. The rightmost lock button locks your Mac with Control–Command–Q. macOS may request Accessibility or Automation access for these controls.
+- The date next to the cat shows the day and month above the year in your Mac’s local time zone. The five left buttons adjust brightness, volume and mute. The rightmost lock button locks your Mac with Control–Command–Q. macOS may request Accessibility or Automation access for these controls.
 - Close settings to keep the bar running. To start automatically, add `thisplay.app` to **Open at Login** in System Settings. Use **Quit thisplay** to exit.
 
 The app uses a private AppKit interface to keep the strip visible across applications. A macOS update could change that behavior. It temporarily closes MTMR if running and attempts to reopen it on normal exit. Select **Restore Touch Bar** if the strip disappears after wake. System display sleep and dimming still apply.

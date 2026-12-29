@@ -1,4 +1,4 @@
-**[Download thisplay for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.0/thisplay-1.0.0-universal.dmg)**
+**[Download thisplay for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.1/thisplay-1.0.1-universal.dmg)**
 
 Requires a MacBook Pro with a Touch Bar and macOS 14 or later. One universal download includes Apple silicon and Intel executables, plus the Node runtime. No development tools required.
 
@@ -12,13 +12,13 @@ This build is ad-hoc signed and has not been notarized by Apple. If macOS cannot
 
 ### Included
 
-![Percentage update animation with example data](https://raw.githubusercontent.com/korrio/thisplay/v1.0.0/docs/images/percentage.gif)
+![Percentage update animation with example data](https://raw.githubusercontent.com/korrio/thisplay/v1.0.1/docs/images/percentage.gif)
 
 - Tap the graphs to choose a layout. **Default macOS** hands the strip back to the system. Switch back from the menu bar.
 - Tap the cat to choose between two live previews.
 - Five styles with animated percentage updates. A brief ↑ or ↓ highlights the meter that changed. Reduce Motion is supported.
 - A rainbow wordmark with a gentle light sweep when the five-hour quota is unavailable.
-- Local Codex quota and context meters, a CPU-driven cat, local date, brightness, volume and lock controls.
+- Local Codex quota and context meters, a CPU-driven cat, two-line local date, brightness, volume and lock controls.
 - User-selectable wordmarks and cat animations. Close settings to keep the app running.
 
 Usage data comes from local Codex sessions. ChatGPT web message limits are unavailable. The app uses a private AppKit interface, so compatibility can change with macOS updates. Intel testing used Rosetta on Apple silicon.
