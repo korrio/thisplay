@@ -10,7 +10,7 @@ See how much of your Codex quota you've used, check the context window, and adju
 
 ## Download and install
 
-**[Download thisplay 1.0.2 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.2/thisplay-1.0.2-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.2)
+**[Download thisplay 1.0.3 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.3/thisplay-1.0.3-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.3)
 
 Requires a MacBook Pro with a Touch Bar running macOS 14 or later. The universal disk image includes Apple silicon and Intel builds. No Terminal, Xcode or separate Node installation is needed.
 
@@ -49,8 +49,17 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 - Tap a graph or click the menu bar icon to open the Touch Bar style picker. Choose **Text**, **Continuous**, **Segmented**, **Rainbow** or **Aurora**. Aurora animates the color inside the measured portion of each bar.
 - When a displayed percentage changes, its bar eases to the new value. A brief highlight and ↑ or ↓ show the direction, even for a one-point change. Reduce Motion turns off these transitions.
 - Choose **06 Default macOS** to release the Touch Bar back to the system. Use the thisplay menu bar icon to restore a custom style. Your selection persists across launches.
+
+<img src="docs/images/cat.gif" width="96" align="right" alt="Sprint cat running on the Touch Bar">
+
+### Running cat
+
+The cat runs faster as CPU usage rises. This preview loops at a fixed speed.
 - Tap the cat to open **Choose a cat** with live Sprint and Original previews. The menu bar also has a **Choose Cat** command.
 - Choose a wordmark under **Logo** and a running animation under **Cat**. **Original** restores the first design in either menu.
+
+### Controls and startup
+
 - The date next to the cat shows the day and month above the year in your Mac’s local time zone. The five left buttons adjust brightness, volume and mute. The rightmost lock button locks your Mac with Control–Command–Q. macOS may request Accessibility or Automation access for these controls.
 - Close settings to keep the bar running. To start automatically, add `thisplay.app` to **Open at Login** in System Settings. Use **Quit thisplay** to exit.
 
