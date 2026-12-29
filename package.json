@@ -1,0 +1,25 @@
+{
+  "name": "thisplay",
+  "version": "1.0.0",
+  "scripts": {
+    "install_widgets": "bash scripts/install.sh",
+    "status": "node scripts/codex.js live",
+    "provider": "bash scripts/provider.sh",
+    "chatgpt-import": "node scripts/codex.js import",
+    "test": "node --test",
+    "preview": "bash scripts/preview-touchbar.sh",
+    "build:mac": "bash scripts/build-thisplay.sh"
+  },
+  "keywords": [],
+  "author": "korrio",
+  "license": "MIT",
+  "description": "A macOS Touch Bar app for local Codex usage and optional ChatGPT export summaries",
+  "dependencies": {
+    "ccusage": "^20.0.17"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/korrio/thisplay.git"
+  },
+  "private": true
+}

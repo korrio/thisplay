@@ -1,0 +1,94 @@
+import AppKit
+
+// MTMR uses the same private AppKit presentation API. Look it up at runtime
+// so an unsupported macOS release can still show the comparison window.
+final class HardwareBar {
+    let bar = NSTouchBar()
+    let item = NSCustomTouchBarItem(identifier: .init("local.codex.strip"))
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 1004, height: 30))
+    let time = NSTextField(labelWithString: "")
+    let cat = RunningCat(frame: NSRect(x: 312, y: 0, width: 93, height: 30))
+    var active = false
+    private var restoreURL: URL?
+
+    init(_ strip: Strip) {
+        view.widthAnchor.constraint(equalToConstant: 1004).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        // Match the 60-point brightness keys in the original installed preset.
+        let keyWidth = 60
+        let keyStep = keyWidth + 2
+        let controlsEnd = keyStep * 5
+        let statusStart = CGFloat(controlsEnd + 154)
+        strip.frame = NSRect(x: statusStart, y: 0, width: view.bounds.width - statusStart, height: 30)
+        view.addSubview(strip)
+        for (i, symbol) in ["sun.min.fill", "sun.max.fill", "speaker.minus.fill", "speaker.plus.fill", "speaker.slash.fill"].enumerated() {
+            let fallback = ["sun.min", "sun.max", "speaker.wave.1.fill", "speaker.wave.3.fill", "speaker.slash"][i]
+            let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: symbol)
+                ?? NSImage(systemSymbolName: fallback, accessibilityDescription: fallback)!,
+                target: self, action: #selector(media(_:)))
+            button.frame = NSRect(x: i * keyStep, y: 1, width: keyWidth, height: 28)
+            button.tag = [3, 2, 1, 0, 7][i]
+            view.addSubview(button)
+        }
+        view.addSubview(cat)
+        time.frame = NSRect(x: controlsEnd + 97, y: 5, width: 56, height: 20)
+        time.alignment = .center
+        time.textColor = .white
+        time.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+        view.addSubview(time)
+        tick()
+        item.view = view
+        bar.templateItems = [item]
+        bar.defaultItemIdentifiers = [item.identifier]
+    }
+
+    func tick() {
+        let format = DateFormatter()
+        format.dateFormat = "HH:mm"
+        time.stringValue = format.string(from: Date())
+    }
+
+    @objc func media(_ sender: NSButton) {
+        for state in [0xA, 0xB] {
+            let flags = state << 8
+            NSEvent.otherEvent(with: .systemDefined, location: .zero,
+                modifierFlags: .init(rawValue: UInt(flags)), timestamp: 0,
+                windowNumber: 0, context: nil, subtype: 8,
+                data1: (sender.tag << 16) | flags, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+        }
+    }
+
+    func present() -> Bool {
+        let sel = NSSelectorFromString("presentSystemModalTouchBar:placement:systemTrayItemIdentifier:")
+        guard let method = class_getClassMethod(NSTouchBar.self, sel),
+              class_getClassMethod(NSTouchBar.self, NSSelectorFromString("minimizeSystemModalTouchBar:")) != nil
+        else { return false }
+        typealias Present = @convention(c) (AnyClass, Selector, NSTouchBar, Int, NSString?) -> Void
+        let show = unsafeBitCast(method_getImplementation(method), to: Present.self)
+        show(NSTouchBar.self, sel, bar, 1, nil)
+        // MTMR re-presents its own bar on every foreground application change.
+        // Only suspend an instance already running when this preview starts.
+        if let mtmr = NSRunningApplication.runningApplications(withBundleIdentifier: "Toxblh.MTMR").first,
+           let url = mtmr.bundleURL, mtmr.terminate() {
+            restoreURL = url
+        }
+        cat.start()
+        active = true
+        return true
+    }
+
+    func dismiss() {
+        guard active else { return }
+        let sel = NSSelectorFromString("minimizeSystemModalTouchBar:")
+        _ = NSTouchBar.perform(sel, with: bar)
+        cat.stop()
+        active = false
+        if let url = restoreURL {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            task.arguments = ["-gj", url.path]
+            try? task.run()
+            restoreURL = nil
+        }
+    }
+}

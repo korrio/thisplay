@@ -1,0 +1,392 @@
+import AppKit
+
+struct Snapshot: Decodable {
+    struct Limit: Decodable { let pct: Double }
+    struct Quota: Decodable { let fiveHour, sevenDay: Limit? }
+    struct Block: Decodable { let tokens: Int }
+    let quota: Quota
+    let block: Block
+    let context: Double?
+    let model: String?
+}
+
+let styles = ["Text", "Continuous", "Segmented", "Rainbow", "Aurora · animated"]
+let rainbow = NSGradient(colors: [.systemRed, .systemOrange, .systemYellow, .systemGreen,
+                                  .systemCyan, .systemBlue, .systemPurple, .systemPink])
+let mint = NSColor(srgbRed: 0.26, green: 0.85, blue: 0.69, alpha: 1)
+let violet = NSColor(srgbRed: 0.72, green: 0.62, blue: 1, alpha: 1)
+let muted = NSColor(white: 0.68, alpha: 1)
+
+func pill(_ rect: NSRect, _ color: NSColor, _ radius: CGFloat) {
+    color.setFill()
+    NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+}
+
+func label(_ text: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: NSColor = .white) {
+    (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: [
+        .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium),
+        .foregroundColor: color
+    ])
+}
+
+final class Strip: NSView {
+    override var isFlipped: Bool { true }
+    override var intrinsicContentSize: NSSize { NSSize(width: 660, height: 30) }
+    var styleIndex = 1
+    var data: Snapshot? { didSet { needsDisplay = true } }
+    var select: (() -> Void)?
+    let lock = NSButton()
+
+    init(_ index: Int) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 660, height: 30))
+        styleIndex = index
+        lock.frame = NSRect(x: 618, y: 0, width: 42, height: 30)
+        lock.autoresizingMask = [.minXMargin]
+        lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Lock Screen")
+        lock.imagePosition = .imageOnly
+        lock.contentTintColor = .white
+        lock.isBordered = false
+        lock.toolTip = "Lock Screen"
+        lock.target = self
+        lock.action = #selector(lockScreen)
+        addSubview(lock)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func mouseDown(with event: NSEvent) { select?() }
+
+    @objc func lockScreen() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        task.arguments = ["-e", "tell application \"System Events\" to key code 12 using {control down, command down}"]
+        do { try task.run() } catch { NSApp.presentError(error) }
+    }
+
+    func meter(_ x: CGFloat, _ name: String, _ value: Double?, _ color: NSColor,
+               row: CGFloat? = nil) {
+        let stacked = row != nil
+        let y = row ?? 7
+        let size: CGFloat = stacked ? 11 : 13
+        let start = x + 35
+        let length = stacked ? bounds.width - 105 - start : 92
+        label(name, x, y, size, muted)
+        guard let value else { label("—", start, y, size); return }
+        let fraction = min(1, max(0, value / 100))
+        label((name == "CTX" ? "~" : "") + String(format: "%.0f%%", value),
+              start + length + 9, y, size)
+        if styleIndex == 0 {
+            let font = NSFont(name: "Menlo", size: size) ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
+            let glyphs = Array("░▏▎▍▌▋▊▉█")
+            let cell = glyphs.map { (String($0) as NSString).size(withAttributes: attributes).width }.max() ?? size
+            let count = Int(length / cell)
+            let units = Int((fraction * Double(count * 8)).rounded())
+            let text = String((0..<count).map { glyphs[min(8, max(0, units - $0 * 8))] })
+            (text as NSString).draw(at: NSPoint(x: start, y: y), withAttributes: attributes)
+        } else {
+            drawTrack(start, y + 4, length, stacked ? 6 : 8, fraction, color)
+        }
+    }
+
+    func drawTrack(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat,
+                   _ fraction: CGFloat, _ color: NSColor) {
+        let track = NSRect(x: x, y: y, width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(roundedRect: track, xRadius: height / 2, yRadius: height / 2).addClip()
+        pill(track, NSColor(white: 0.21, alpha: 1), 0)
+        let fill = NSRect(x: x, y: y, width: fraction * width, height: height)
+        if styleIndex == 3 && fraction > 0 {
+            rainbow?.draw(in: fill, angle: 0)
+        } else if styleIndex == 4 && fraction > 0 {
+            let phase = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                ? 0.0 : ProcessInfo.processInfo.systemUptime * 1.8
+            let center = 0.5 + 0.42 * sin(phase + y * 0.1)
+            let shine = NSColor.white.blended(withFraction: 0.35, of: color) ?? .white
+            let gradient = NSGradient(colors: [color, shine, color, .systemIndigo],
+                atLocations: [0, center, center + (1 - center) * 0.6, 1], colorSpace: .deviceRGB)
+            gradient?.draw(in: fill, angle: 0)
+        } else {
+            pill(fill, color, 0)
+        }
+        if styleIndex == 2 {
+            for i in 1..<10 {
+                pill(NSRect(x: x + CGFloat(i) * width / 10 - 1, y: y, width: 2, height: height), .black, 0)
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        pill(bounds, .black, 0)
+        pill(lock.frame.insetBy(dx: 2, dy: 2), NSColor(white: 0.16, alpha: 1), 6)
+        guard let data else { label("Reading Codex…", 10, 7, 13); return }
+        if let q = data.quota.fiveHour {
+            meter(8, "5H", q.pct, .systemBlue)
+        } else {
+            label("5H", 8, 7, 13, muted)
+            label(data.block.tokens.formatted(.number.notation(.compactName)) + " tokens", 43, 7, 13)
+        }
+        let column: CGFloat = data.quota.fiveHour == nil ? 167 : 208
+        meter(column, "7D", data.quota.sevenDay?.pct, mint, row: 0)
+        meter(column, "CTX", data.context, violet, row: 15)
+    }
+}
+
+final class Demo: NSObject, NSApplicationDelegate {
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 724, height: 478),
+                          styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+    let rows = styles.indices.map { Strip($0) }
+    let hardware = Strip(1)
+    lazy var panel = HardwareBar(hardware)
+    let root = NSView(frame: NSRect(x: 0, y: 0, width: 724, height: 478))
+    let background = Bundle.main.bundleIdentifier == "local.thisplay.app"
+    var exporting: Bool { !background && CommandLine.arguments.count > 3 }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return true
+    }
+
+    let styleFile = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/claude-touch/style")
+    let logoView = NSImageView(frame: NSRect(x: 30, y: 423, width: 162, height: 54))
+    let logos = ["Rainbow", "Mint", "Pastel", "Original", "Legacy Rainbow", "Legacy Mint", "Legacy Pastel"]
+    let logoPicker = NSPopUpButton(frame: NSRect(x: 338, y: 436, width: 136, height: 28))
+    let catPicker = NSPopUpButton(frame: NSRect(x: 552, y: 436, width: 140, height: 28))
+    var status: NSStatusItem?
+
+    @objc func selectLogo() {
+        let name = logoPicker.titleOfSelectedItem ?? "Rainbow"
+        let file: String
+        if name == "Original" { file = "TouchGPT" }
+        else if name.hasPrefix("Legacy ") { file = "touchGPT-" + name.dropFirst(7) }
+        else { file = "thisplay-" + name }
+        logoView.image = Bundle.main.image(forResource: file + ".png")
+        UserDefaults.standard.set(name, forKey: "wordmark")
+    }
+
+    @objc func selectCat() {
+        panel.cat.classic = catPicker.indexOfSelectedItem == 1
+        UserDefaults.standard.set(panel.cat.classic, forKey: "classicCat")
+    }
+
+    func setupChoices() {
+        logoView.imageScaling = .scaleProportionallyUpOrDown
+        root.addSubview(logoView)
+        logoPicker.addItems(withTitles: logos)
+        logoPicker.selectItem(withTitle: UserDefaults.standard.string(forKey: "wordmark") ?? logos[0])
+        logoPicker.target = self
+        logoPicker.action = #selector(selectLogo)
+        catPicker.addItems(withTitles: ["Sprint", "Original"])
+        catPicker.selectItem(at: UserDefaults.standard.bool(forKey: "classicCat") ? 1 : 0)
+        catPicker.target = self
+        catPicker.action = #selector(selectCat)
+        for (name, picker) in [("Logo", logoPicker), ("Cat", catPicker)] {
+            let field = NSTextField(labelWithString: name)
+            field.sizeToFit()
+            field.setFrameOrigin(NSPoint(x: picker.frame.minX - field.frame.width - 9, y: 442))
+            root.addSubview(field)
+            root.addSubview(picker)
+        }
+        selectLogo()
+        selectCat()
+    }
+
+    var loading = false
+
+    @objc func showSettings() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        updateAnimation()
+    }
+
+    @objc func resumeBar() {
+        _ = panel.present()
+        updateAnimation()
+        panel.tick()
+        refresh()
+    }
+
+    func setupBackground() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let icon = NSImage(named: NSImage.applicationIconName)
+        icon?.size = NSSize(width: 22, height: 22)
+        item.button?.image = icon
+        item.button?.toolTip = "thisplay"
+        let menu = NSMenu()
+        for (title, action) in [("Touch Bar Settings…", #selector(showSettings)),
+                                ("Restore Touch Bar", #selector(resumeBar))] {
+            menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
+        for (index, name) in styles.enumerated() {
+            let option = menu.addItem(withTitle: name, action: #selector(selectStyle(_:)), keyEquivalent: "")
+            option.tag = index
+            option.target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit thisplay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.menu = menu
+        status = item
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(showSettings),
+            name: Notification.Name("local.codex.bar.settings"), object: nil)
+        // The existing MTMR login item may start later than thisplay.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
+            object: nil, queue: .main) { [weak self] note in
+            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+               app.bundleIdentifier == "Toxblh.MTMR", self?.panel.active == true {
+                self?.resumeBar()
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.animation?.invalidate(); self?.panel.cat.stop() }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+                     NSWorkspace.screensDidWakeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(resumeBar),
+                name: name, object: nil)
+        }
+    }
+    @objc func selectStyle(_ sender: NSMenuItem) { choose(sender.tag) }
+
+    var animation: Timer?
+    func updateAnimation() {
+        animation?.invalidate()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              hardware.styleIndex == 4 || window.isVisible else { return }
+        animation = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            if self.window.isVisible && !self.window.isMiniaturized { self.rows[4].needsDisplay = true }
+            else if self.hardware.styleIndex != 4 { timer.invalidate() }
+            if self.hardware.styleIndex == 4 { self.hardware.needsDisplay = true }
+        }
+    }
+
+    var headings: [NSTextField] = []
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if !exporting { panel.dismiss() }
+    }
+
+    func choose(_ i: Int) {
+        if background {
+            try? FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? String(i).write(to: styleFile, atomically: true, encoding: .utf8)
+        }
+        hardware.styleIndex = i
+        hardware.needsDisplay = true
+        for option in status?.menu?.items.dropFirst(3).prefix(styles.count) ?? [] {
+            option.state = option.tag == i ? .on : .off
+        }
+        updateAnimation()
+        for (j, row) in rows.enumerated() {
+            headings[j].textColor = i == j ? mint : muted
+            row.layer?.borderColor = mint.cgColor
+            row.layer?.borderWidth = i == j ? 1 : 0
+        }
+    }
+
+    func text(_ string: String, _ y: CGFloat, _ size: CGFloat, _ color: NSColor) {
+        let field = NSTextField(labelWithString: string)
+        field.font = .systemFont(ofSize: size, weight: .medium)
+        field.textColor = color
+        field.sizeToFit()
+        field.setFrameOrigin(NSPoint(x: 32, y: y))
+        root.addSubview(field)
+        if size == 12 { headings.append(field) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window.title = "thisplay • Touch Bar"
+        window.contentView = root
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        root.wantsLayer = true
+        root.layer?.backgroundColor = NSColor(white: 0.09, alpha: 1).cgColor
+        if background { setupChoices() } else { text("thisplay", 428, 21, .white) }
+        text(background ? "Select a style. Closing this window keeps the Touch Bar running. 🔒 locks your Mac."
+                        : "Select a row to update the Touch Bar. Close to exit. Lock buttons lock your Mac.", 404, 13, muted)
+        for (i, row) in rows.enumerated() {
+            let y = CGFloat(331 - i * 72)
+            text(String(format: "%02d    ", i + 1) + styles[i], y + 37, 12, i == 1 ? mint : muted)
+            row.setFrameOrigin(NSPoint(x: 32, y: y))
+            row.wantsLayer = true
+            row.layer?.cornerRadius = 7
+            row.layer?.masksToBounds = true
+            row.select = { [weak self] in self?.choose(i) }
+            root.addSubview(row)
+        }
+        text("5H   Rolling usage                7D   Weekly quota used                CTX   Estimated context used", 13, 11, muted)
+        let saved = (try? String(contentsOf: styleFile, encoding: .utf8)).flatMap { Int($0) } ?? 1
+        if background { setupBackground() }
+        choose(rows.indices.contains(saved) ? saved : 1)
+        window.center()
+        hardware.select = { [weak self] in self?.showSettings() }
+        if !CommandLine.arguments.contains("--login") { showSettings() }
+        if !exporting {
+            if !panel.present() {
+                let alert = NSAlert()
+                alert.messageText = "System Touch Bar unavailable. Showing the window only."
+                alert.runModal()
+            }
+            Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.panel.tick() }
+        }
+        refresh()
+        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.refresh() }
+    }
+
+    func refresh() {
+        guard !loading else { return }
+        loading = true
+        DispatchQueue.global().async {
+            let process = Process()
+            let output = Pipe()
+            if self.background {
+                process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/node")
+                process.arguments = [Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/codex.js").path, "graph"]
+            } else {
+                process.executableURL = URL(fileURLWithPath: CommandLine.arguments[1])
+                process.arguments = [CommandLine.arguments[2], "graph"]
+            }
+            process.standardOutput = output
+            do {
+                try process.run()
+                let bytes = output.fileHandleForReading.readDataToEndOfFile()
+                let sample = try JSONDecoder().decode(Snapshot.self, from: bytes)
+                DispatchQueue.main.async {
+                    self.loading = false
+                    self.window.title = "thisplay • " + (sample.model ?? "No recent session")
+                    for row in self.rows + [self.hardware] { row.data = sample }
+                    if self.exporting { self.exportPreview() }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.loading = false
+                    self.window.title = "thisplay • Unable to load usage"
+                    if self.exporting { exit(1) }
+                }
+            }
+        }
+    }
+
+    func exportPreview() {
+        root.displayIfNeeded()
+        guard let image = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { exit(1) }
+        root.cacheDisplay(in: root.bounds, to: image)
+        do {
+            let png = image.representation(using: .png, properties: [:])!
+            try png.write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
+            NSApp.terminate(nil)
+        } catch { exit(1) }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !background }
+}
+
+@main
+struct Main {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = Demo()
+        app.delegate = delegate
+        app.setActivationPolicy(delegate.background ? .accessory : .regular)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}

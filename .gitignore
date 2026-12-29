@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+.env*
+*.app/
+*.zip
+*.jsonl
+conversations*.json
+auth.json
+chatgpt.json
+.cache/
+build/
