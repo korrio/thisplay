@@ -10,15 +10,15 @@ See how much of your Codex quota you've used, check the context window, and adju
 
 ## Download and install
 
-**[Download thisplay 1.0.3 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.3/thisplay-1.0.3-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.3)
+**[Guided installer (.pkg)](https://github.com/korrio/thisplay/releases/download/v1.0.4/thisplay-1.0.4-universal.pkg)** · [Drag-and-drop disk image (.dmg)](https://github.com/korrio/thisplay/releases/download/v1.0.4/thisplay-1.0.4-universal.dmg) · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.4)
 
-Requires a MacBook Pro with a Touch Bar running macOS 14 or later. The universal disk image includes Apple silicon and Intel builds. No Terminal, Xcode or separate Node installation is needed.
+Requires a MacBook Pro with a Touch Bar running macOS 14 or later. Both downloads include the same universal app for Apple silicon and Intel. No Terminal, Xcode or separate Node installation is needed.
 
-1. Quit any previous copy of thisplay and open the downloaded DMG.
-2. Drag **thisplay** to **Applications** and eject the disk image.
-3. Launch **thisplay** from Applications. Click its menu bar icon to choose a style.
+1. Quit any previous copy of thisplay. Choose one download.
+2. For the **PKG**, open the installer and follow the prompts to install in Applications. For the **DMG**, drag **thisplay** to **Applications** and eject the disk image.
+3. Launch **thisplay** from Applications. Click the rainbow **tp** menu bar icon to choose a style.
 
-**First launch:** This is an ad-hoc signed community build without Apple notarization. If macOS reports an unidentified developer, see [Apple’s first-open instructions](https://support.apple.com/en-us/102445). Only use **System Settings → Privacy & Security → Open Anyway** after confirming that you trust the download. Do not override a malware or damage warning.
+The installer package is unsigned. The app is ad-hoc signed and has not been notarized by Apple. If macOS cannot verify the developer, see [Apple’s first-open instructions](https://support.apple.com/en-us/102445). Only choose **Open Anyway** if you trust the download. Do not override a malware or damage warning.
 
 ## Build from source
 
@@ -101,7 +101,7 @@ Keep session logs, exports and local caches out of Git. To uninstall the native 
 
 ## Development
 
-Run `npm test` to exercise the collector, import logic and MTMR preset merging using temporary fixtures. Run `npm run release:mac` to compile both architectures, run the Swift transition tests, verify the pinned Node downloads and package a disk image and checksum under `build/`. The native app lives in `native/`. The shared collector is in `scripts/codex.js`.
+Run `npm test` to exercise the collector, import logic and MTMR preset merging using temporary fixtures. Run `npm run release:mac` to compile both architectures, run the Swift transition tests, verify the pinned Node downloads and create a PKG installer, a DMG and SHA-256 checksums under `build/`. The native app lives in `native/`. The shared collector is in `scripts/codex.js`.
 
 The [optional widgets](docs/widgets.md) include SwiftBar, Übersicht and an alternative MTMR layout inherited from [Claude Status Touch Bar](https://github.com/korrio/claude-status-touch-bar). They have a separate installer.
 

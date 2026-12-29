@@ -1,5 +1,5 @@
 #!/bin/bash
-# Package a universal, ad-hoc signed DMG. Publishing is a separate step.
+# Package a universal app as a DMG and a macOS installer. Publishing is a separate step.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' native/Info.plist)
@@ -8,7 +8,10 @@ work=$(mktemp -d "$PWD/build/release.XXXXXXXX")
 stage="$work/stage"
 app="$stage/thisplay.app"
 out="$PWD/build/thisplay-$version-universal.dmg"
-if [ -e "$out" ]; then echo "$out already exists" >&2; exit 1; fi
+pkg="${out%.dmg}.pkg"
+for artifact in "$out" "$pkg"; do
+  if [ -e "$artifact" ]; then echo "$artifact already exists" >&2; exit 1; fi
+done
 
 bash scripts/build-thisplay.sh "$app"
 overlay="$HOME/Library/Caches/thisplay/overlay.json"
@@ -48,9 +51,17 @@ done
 codesign --force -s - "$app/Contents/Helpers/node"
 codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
+# Keep upgrades in /Applications, even if a separate user copy exists.
+pkgbuild --analyze --root "$stage" "$work/components.plist"
+/usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$work/components.plist"
+pkgbuild --root "$stage" --component-plist "$work/components.plist" \
+  --identifier local.thisplay.installer --version "$version" \
+  --install-location /Applications --ownership recommended "$work/thisplay.pkg"
+productbuild --package "$work/thisplay.pkg" "$pkg"
 ln -s /Applications "$stage/Applications"
 cp docs/Install.txt "$stage/Install.txt"
 hdiutil create -quiet -format UDZO -fs HFS+ -volname "thisplay $version" -srcfolder "$stage" "$out"
 hdiutil verify -quiet "$out"
-(cd build && shasum -a 256 "$(basename "$out")" > SHA256SUMS.txt)
+(cd build && shasum -a 256 "$(basename "$out")" "$(basename "$pkg")" > SHA256SUMS.txt)
 echo "$out"
+echo "$pkg"
