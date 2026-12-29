@@ -70,6 +70,16 @@ final class Strip: NSView {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         task.arguments = ["-e", "tell application \"System Events\" to key code 12 using {control down, command down}"]
+        task.terminationHandler = { process in
+            guard process.terminationStatus != 0 else { return }
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t lock the screen"
+                alert.informativeText = "Press Control–Command–Q to lock now. Check thisplay’s Accessibility and Automation permissions in System Settings → Privacy & Security."
+                alert.runModal()
+            }
+        }
         do { try task.run() } catch { NSApp.presentError(error) }
     }
 
@@ -215,7 +225,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var catButtons: [NSButton] = []
 
     func makeCats() -> NSWindow {
-        let picker = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 410, height: 172),
+        let picker = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 410, height: 282),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         picker.title = "thisplay • Choose a cat"
         picker.isReleasedWhenClosed = false
@@ -223,13 +233,15 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         picker.appearance = NSAppearance(named: .darkAqua)
         let caption = NSTextField(labelWithString: "Choose a runner. Its speed follows CPU usage.")
         caption.sizeToFit()
-        caption.setFrameOrigin(NSPoint(x: 20, y: 134))
+        caption.setFrameOrigin(NSPoint(x: 20, y: 244))
         picker.contentView?.addSubview(caption)
-        for (i, name) in ["Sprint", "Original"].enumerated() {
-            let x = 20 + i * 192
-            let preview = RunningCat(frame: NSRect(x: x, y: 59, width: 178, height: 58))
+        for (i, style) in CatStyle.allCases.enumerated() {
+            let name = style.rawValue
+            let x = 20 + (i % 2) * 192
+            let y = (1 - i / 2) * 110
+            let preview = RunningCat(frame: NSRect(x: x, y: y + 59, width: 178, height: 58))
             preview.bounds = NSRect(x: 0, y: 0, width: 93, height: 30)
-            preview.classic = i == 1
+            preview.style = style
             preview.wantsLayer = true
             preview.layer?.cornerRadius = 8
             preview.layer?.masksToBounds = true
@@ -237,7 +249,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             previews.append(preview)
             let button = NSButton(radioButtonWithTitle: name, target: self, action: #selector(pickRunner(_:)))
             button.tag = i
-            button.frame = NSRect(x: x, y: 18, width: 178, height: 27)
+            button.frame = NSRect(x: x, y: y + 18, width: 178, height: 27)
             picker.contentView?.addSubview(button)
             catButtons.append(button)
             let tap = NSButton(frame: preview.frame)
@@ -269,9 +281,9 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func selectCat() {
-        panel.cat.classic = catPicker.indexOfSelectedItem == 1
+        panel.cat.style = CatStyle.allCases[catPicker.indexOfSelectedItem]
         for button in catButtons { button.state = button.tag == catPicker.indexOfSelectedItem ? .on : .off }
-        UserDefaults.standard.set(panel.cat.classic, forKey: "classicCat")
+        UserDefaults.standard.set(panel.cat.style.rawValue, forKey: "catStyle")
     }
 
     func setupChoices() {
@@ -288,8 +300,10 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         logoPicker.selectItem(withTitle: UserDefaults.standard.string(forKey: "wordmark") ?? logos[0])
         logoPicker.target = self
         logoPicker.action = #selector(selectLogo)
-        catPicker.addItems(withTitles: ["Sprint", "Original"])
-        catPicker.selectItem(at: UserDefaults.standard.bool(forKey: "classicCat") ? 1 : 0)
+        catPicker.addItems(withTitles: CatStyle.allCases.map { $0.rawValue })
+        let legacy: CatStyle = UserDefaults.standard.bool(forKey: "classicCat") ? .original : .sprint
+        let saved = UserDefaults.standard.string(forKey: "catStyle").flatMap(CatStyle.init(rawValue:))
+        catPicker.selectItem(withTitle: (saved ?? legacy).rawValue)
         catPicker.target = self
         catPicker.action = #selector(selectCat)
         for (name, picker) in [("Logo", logoPicker), ("Cat", catPicker)] {
@@ -328,7 +342,8 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func setupBackground() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let icon = NSImage(named: NSImage.applicationIconName)
+        // Keep the shared app icon full size for the standard About panel.
+        let icon = NSImage(named: NSImage.applicationIconName)?.copy() as? NSImage
         icon?.size = NSSize(width: 22, height: 22)
         item.button?.image = icon
         item.button?.toolTip = "thisplay"

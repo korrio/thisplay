@@ -1,10 +1,14 @@
 import AppKit
 
+enum CatStyle: String, CaseIterable {
+    case sprint = "Sprint", original = "Original", dash = "RunCat Style", comet = "Rainbow Comet"
+}
+
 // CPU samples use aggregate host ticks, with no per-process inspection.
 final class RunningCat: NSView {
     private var previous: (busy: UInt64, total: UInt64)?
     private var load = 0.0
-    var classic = false { didSet { needsDisplay = true } }
+    var style: CatStyle = .sprint { didSet { needsDisplay = true } }
     private var cycle = 0.0
     private var frames: Timer?
     private var samples: Timer?
@@ -48,7 +52,12 @@ final class RunningCat: NSView {
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.setFill()
         bounds.fill()
-        if classic { original() } else { sprint() }
+        switch style {
+        case .sprint: sprint()
+        case .original: original()
+        case .dash: dash()
+        case .comet: comet()
+        }
         label("CPU", 59, 15, 9, muted)
         label(String(format: "%.0f%%", load * 100), 56, 2, 11)
     }
@@ -151,5 +160,91 @@ final class RunningCat: NSView {
         NSBezierPath(ovalIn: NSRect(x: 43, y: y + 4, width: 2, height: 2)).fill()
         leg(23, a, false, false)
         leg(37, a + 3, true, false)
+    }
+    // The spine flexes as the hind paws come under the body.
+    private func dash() {
+        let phase = cycle * 2 * Double.pi
+        let stretch = cos(phase)
+        let hip = 20 - 3 * stretch
+        let shoulder = 37 + 2 * stretch
+        let height = 13 + 1.5 * cos(2 * phase)
+        let back = NSBezierPath()
+        back.move(to: NSPoint(x: hip, y: height))
+        back.curve(to: NSPoint(x: shoulder, y: height),
+                   controlPoint1: NSPoint(x: 25, y: height + 3 - 4 * stretch),
+                   controlPoint2: NSPoint(x: 32, y: height + 2 - 3 * stretch))
+        back.lineCapStyle = .round
+        back.lineWidth = 9
+        NSColor.white.setStroke()
+        back.stroke()
+        let tail = NSBezierPath()
+        tail.move(to: NSPoint(x: hip, y: height))
+        tail.curve(to: NSPoint(x: 2, y: 19 + 5 * sin(phase)),
+                   controlPoint1: NSPoint(x: 11, y: height + 1),
+                   controlPoint2: NSPoint(x: 9, y: 25 - 4 * stretch))
+        tail.lineCapStyle = .round
+        tail.lineWidth = 2.7
+        tail.stroke()
+        for front in [false, true] {
+            for offset in [-0.28, 0.28] {
+                let a = phase + offset
+                let base = front ? shoulder : hip
+                let side = front ? 1.0 : -1.0
+                let x = base + side * 11 * cos(a)
+                let y = 7 - side * 4.8 * sin(a)
+                let leg = NSBezierPath()
+                leg.move(to: NSPoint(x: base, y: height))
+                leg.line(to: NSPoint(x: (base + x) / 2 - side * 3, y: (height + y) / 2))
+                leg.line(to: NSPoint(x: x, y: y))
+                leg.line(to: NSPoint(x: x + 2, y: y))
+                leg.lineJoinStyle = .round
+                leg.lineCapStyle = .round
+                leg.lineWidth = 3.1
+                leg.stroke()
+            }
+        }
+        let head = NSBezierPath()
+        head.move(to: NSPoint(x: shoulder, y: height))
+        for (x, y) in [(0, 11), (4, 8), (8, 11), (9, 5), (12, 3), (10, 0), (5, -1)] {
+            head.line(to: NSPoint(x: shoulder + Double(x), y: height + Double(y)))
+        }
+        head.close()
+        NSColor.white.setFill()
+        head.fill()
+        NSColor.black.setFill()
+        NSRect(x: shoulder + 6, y: height + 4, width: 2, height: 2).fill()
+    }
+
+    private func comet() {
+        let phase = cycle * 2 * Double.pi
+        let colors: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .cyan, .systemPurple]
+        for col in 0..<13 {
+            let wave = (2 * sin(phase + Double(col) * 0.5)).rounded()
+            for (i, color) in colors.enumerated() {
+                color.setFill()
+                NSRect(x: Double(2 * col), y: 18 + wave - Double(2 * i), width: 2, height: 2).fill()
+            }
+        }
+        let sprite = [
+            "..c.......c..",
+            "..cc.....cc..",
+            "..ccccccccc..",
+            ".ccccccccccc.",
+            ".ccc.ccccc.c.",
+            ".ccc.ccccc.c.",
+            ".cccccwwwccc.",
+            "..cccwwwwwc..",
+            "cccyyyyyyy...",
+            ".ccccwwwccc..",
+            "..ccccc..cc.."
+        ]
+        let bob = Int((2 * sin(phase)).rounded())
+        let fur = NSColor(srgbRed: 0.22, green: 0.87, blue: 0.84, alpha: 1)
+        for (row, line) in sprite.enumerated() {
+            for (col, pixel) in line.enumerated() where pixel != "." {
+                (pixel == "c" ? fur : pixel == "w" ? NSColor.white : NSColor.systemYellow).setFill()
+                NSRect(x: 23 + 2 * col, y: 24 + bob - 2 * row, width: 2, height: 2).fill()
+            }
+        }
     }
 }

@@ -1,4 +1,80 @@
 import AppKit
+import AudioToolbox
+
+enum MediaControl: Int {
+    case brighter = 2, dimmer = 3, louder = 0, quieter = 1, mute = 7
+
+    private static let displayServices = dlopen(
+        "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
+
+    static var display: CGDirectDisplayID {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count)
+        return ids.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 } ?? CGMainDisplayID()
+    }
+
+    static func brightness(_ display: CGDirectDisplayID, set level: Float? = nil) -> Float? {
+        typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+        typealias Set = @convention(c) (UInt32, Float) -> Int32
+        guard let lib = displayServices, let read = dlsym(lib, "DisplayServicesGetBrightness") else { return nil }
+        if let level {
+            guard let write = dlsym(lib, "DisplayServicesSetBrightness"),
+                  unsafeBitCast(write, to: Set.self)(display, level) == 0 else { return nil }
+        }
+        var value: Float = 0
+        return unsafeBitCast(read, to: Get.self)(display, &value) == 0 ? value : nil
+    }
+
+    static func audio<T: Numeric>(_ device: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                  set value: T? = nil) -> T? {
+        let scope = device == kAudioObjectSystemObject ? kAudioObjectPropertyScopeGlobal : kAudioDevicePropertyScopeOutput
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        var size = UInt32(MemoryLayout<T>.size)
+        if var value {
+            let status = withUnsafePointer(to: &value) {
+                AudioObjectSetPropertyData(device, &address, 0, nil, size, $0)
+            }
+            guard status == noErr else { return nil }
+        }
+        var result: T = 0
+        let status = withUnsafeMutablePointer(to: &result) {
+            AudioObjectGetPropertyData(device, &address, 0, nil, &size, $0)
+        }
+        return status == noErr ? result : nil
+    }
+
+    static var output: AudioObjectID? {
+        audio(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice)
+    }
+    static let volume = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
+
+    func apply() -> String? {
+        func step(_ level: Float) -> Float {
+            min(1, max(0, level + ((self == .brighter || self == .louder) ? 1 : -1) / 16))
+        }
+        func percent(_ level: Float) -> String { "\(Int((level * 100).rounded()))%" }
+        if self == .brighter || self == .dimmer {
+            let id = Self.display
+            guard let current = Self.brightness(id),
+                  let actual = Self.brightness(id, set: step(current)) else { return nil }
+            return percent(actual)
+        }
+        guard let id = Self.output else { return nil }
+        let muted: UInt32? = Self.audio(id, kAudioDevicePropertyMute)
+        if self == .mute {
+            guard let muted, let actual: UInt32 = Self.audio(id, kAudioDevicePropertyMute, set: muted == 0 ? UInt32(1) : 0) else { return nil }
+            return actual == 0 ? "On" : "Muted"
+        }
+        guard let level: Float = Self.audio(id, Self.volume),
+              let actual = Self.audio(id, Self.volume, set: step(level)) else { return nil }
+        if muted == 1 && self == .louder {
+            let _: UInt32? = Self.audio(id, kAudioDevicePropertyMute, set: UInt32(0))
+        }
+        return percent(actual)
+    }
+}
+
 
 // MTMR uses the same private AppKit presentation API. Look it up at runtime
 // so an unsupported macOS release can still show the comparison window.
@@ -48,7 +124,8 @@ final class HardwareBar {
                 ?? NSImage(systemSymbolName: fallback, accessibilityDescription: fallback)!,
                 target: self, action: #selector(media(_:)))
             button.frame = NSRect(x: i * keyStep, y: 1, width: keyWidth, height: 28)
-            button.tag = [3, 2, 1, 0, 7][i]
+            let controls: [MediaControl] = [.dimmer, .brighter, .quieter, .louder, .mute]
+            button.tag = controls[i].rawValue
             view.addSubview(button)
         }
         view.addSubview(cat)
@@ -83,13 +160,30 @@ final class HardwareBar {
         yearLabel.stringValue = format.string(from: now)
     }
 
+    private var feedback = [Int: DispatchWorkItem]()
+
     @objc func media(_ sender: NSButton) {
+        guard let control = MediaControl(rawValue: sender.tag) else { return }
+        let value = control.apply()
+        let fallback = value == nil && CGPreflightPostEventAccess()
+        if fallback {
+            sendMediaKey(sender.tag)
+        }
+        feedback[sender.tag]?.cancel()
+        sender.title = value ?? (fallback ? "Key" : "N/A")
+        sender.imagePosition = .noImage
+        let reset = DispatchWorkItem { [weak sender] in sender?.imagePosition = .imageOnly }
+        feedback[sender.tag] = reset
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: reset)
+    }
+
+    private func sendMediaKey(_ tag: Int) {
         for state in [0xA, 0xB] {
             let flags = state << 8
             NSEvent.otherEvent(with: .systemDefined, location: .zero,
                 modifierFlags: .init(rawValue: UInt(flags)), timestamp: 0,
                 windowNumber: 0, context: nil, subtype: 8,
-                data1: (sender.tag << 16) | flags, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+                data1: (tag << 16) | flags, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
         }
     }
 
