@@ -1,0 +1,19 @@
+thisplay for macOS 14 or later
+MacBook Pro with a Touch Bar · Apple silicon and Intel
+
+1. Quit any previous instance of thisplay.
+2. Drag thisplay.app onto the Applications shortcut.
+3. Eject the disk image and open thisplay in Applications.
+
+The release is ad-hoc signed and has not been notarized by Apple.
+If macOS reports an unidentified developer, review Apple's instructions
+and only choose Open Anyway if you trust this download.
+https://support.apple.com/en-us/102445
+
+Click the menu bar icon to open settings. Closing the settings window
+leaves the app running. Choose Quit thisplay to exit.
+
+The app reads local Codex usage. Run a Codex session to populate meters.
+No development tools, Node installation or API key are required.
+
+https://github.com/korrio/thisplay

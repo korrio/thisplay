@@ -15,6 +15,8 @@ let rainbow = NSGradient(colors: [.systemRed, .systemOrange, .systemYellow, .sys
                                   .systemCyan, .systemBlue, .systemPurple, .systemPink])
 let mint = NSColor(srgbRed: 0.26, green: 0.85, blue: 0.69, alpha: 1)
 let violet = NSColor(srgbRed: 0.72, green: 0.62, blue: 1, alpha: 1)
+let wordmark = Bundle.main.image(forResource: "thisplay-Rainbow.png") ??
+    NSImage(contentsOfFile: "native/Assets/thisplay-Rainbow.png")
 let muted = NSColor(white: 0.68, alpha: 1)
 
 func pill(_ rect: NSRect, _ color: NSColor, _ radius: CGFloat) {
@@ -34,6 +36,7 @@ final class Strip: NSView {
     override var intrinsicContentSize: NSSize { NSSize(width: 660, height: 30) }
     var styleIndex = 1
     var data: Snapshot? { didSet { needsDisplay = true } }
+    var changes: [String: MeterChange] = [:]
     var select: (() -> Void)?
     let lock = NSButton()
 
@@ -70,7 +73,16 @@ final class Strip: NSView {
         let length = stacked ? bounds.width - 105 - start : 92
         label(name, x, y, size, muted)
         guard let value else { label("—", start, y, size); return }
-        let fraction = min(1, max(0, value / 100))
+        let change = changes[name]
+        let frame = change?.frame(at: ProcessInfo.processInfo.systemUptime)
+        let fraction = min(1, max(0, (frame?.value ?? value) / 100))
+        if let frame, let change {
+            let tint = change.new > change.old ? mint : violet
+            pill(NSRect(x: start + length + 5, y: y, width: 53, height: size + 3),
+                 tint.withAlphaComponent(0.36 * frame.glow), 4)
+            label(change.new > change.old ? "↑" : "↓", start + length + 46, y + 1, 10,
+                  tint.withAlphaComponent(frame.glow))
+        }
         label((name == "CTX" ? "~" : "") + String(format: "%.0f%%", value),
               start + length + 9, y, size)
         if styleIndex == 0 {
@@ -115,6 +127,29 @@ final class Strip: NSView {
         NSGraphicsContext.restoreGraphicsState()
     }
 
+    var sheen: CGFloat?
+
+    private func drawLogo() {
+        guard let wordmark, let context = NSGraphicsContext.current?.cgContext else {
+            label("thisplay", 31, 6, 15, mint)
+            return
+        }
+        // Isolate the highlight so it only touches the ink, never the black background.
+        context.saveGState()
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        let rect = NSRect(x: 9, y: 0, width: 110, height: 30)
+        wordmark.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1,
+                      respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
+        if let sheen {
+            context.setBlendMode(.sourceAtop)
+            let clear = NSColor.white.withAlphaComponent(0)
+            let glow = NSGradient(colors: [clear, .white.withAlphaComponent(0.75), clear])
+            glow?.draw(in: NSRect(x: -22 + sheen * 150, y: 0, width: 34, height: 30), angle: 0)
+        }
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         pill(bounds, .black, 0)
         pill(lock.frame.insetBy(dx: 2, dy: 2), NSColor(white: 0.16, alpha: 1), 6)
@@ -122,22 +157,25 @@ final class Strip: NSView {
         if let q = data.quota.fiveHour {
             meter(8, "5H", q.pct, .systemBlue)
         } else {
-            label("5H", 8, 7, 13, muted)
-            label(data.block.tokens.formatted(.number.notation(.compactName)) + " tokens", 43, 7, 13)
+            drawLogo()
         }
-        let column: CGFloat = data.quota.fiveHour == nil ? 167 : 208
+        let column: CGFloat = data.quota.fiveHour == nil ? 131 : 208
         meter(column, "7D", data.quota.sevenDay?.pct, mint, row: 0)
         meter(column, "CTX", data.context, violet, row: 15)
     }
 }
 
-final class Demo: NSObject, NSApplicationDelegate {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 724, height: 478),
+final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 724, height: 530),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+    let systemIndex = styles.count
+    let systemButton = NSButton()
+    var selected = 1
+    var usingSystem: Bool { selected == systemIndex }
     let rows = styles.indices.map { Strip($0) }
     let hardware = Strip(1)
     lazy var panel = HardwareBar(hardware)
-    let root = NSView(frame: NSRect(x: 0, y: 0, width: 724, height: 478))
+    let root = NSView(frame: NSRect(x: 0, y: 0, width: 724, height: 530))
     let background = Bundle.main.bundleIdentifier == "local.thisplay.app"
     var exporting: Bool { !background && CommandLine.arguments.count > 3 }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -147,10 +185,10 @@ final class Demo: NSObject, NSApplicationDelegate {
 
     let styleFile = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/claude-touch/style")
-    let logoView = NSImageView(frame: NSRect(x: 30, y: 423, width: 162, height: 54))
+    let logoView = NSImageView(frame: NSRect(x: 30, y: 475, width: 162, height: 54))
     let logos = ["Rainbow", "Mint", "Pastel", "Original", "Legacy Rainbow", "Legacy Mint", "Legacy Pastel"]
-    let logoPicker = NSPopUpButton(frame: NSRect(x: 338, y: 436, width: 136, height: 28))
-    let catPicker = NSPopUpButton(frame: NSRect(x: 552, y: 436, width: 140, height: 28))
+    let logoPicker = NSPopUpButton(frame: NSRect(x: 338, y: 488, width: 136, height: 28))
+    let catPicker = NSPopUpButton(frame: NSRect(x: 552, y: 488, width: 140, height: 28))
     var status: NSStatusItem?
 
     @objc func selectLogo() {
@@ -163,14 +201,73 @@ final class Demo: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(name, forKey: "wordmark")
     }
 
+    lazy var cats: NSWindow = makeCats()
+    var previews: [RunningCat] = []
+    var catButtons: [NSButton] = []
+
+    func makeCats() -> NSWindow {
+        let picker = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 410, height: 172),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        picker.title = "thisplay • Choose a cat"
+        picker.isReleasedWhenClosed = false
+        picker.delegate = self
+        picker.appearance = NSAppearance(named: .darkAqua)
+        let caption = NSTextField(labelWithString: "Choose a runner. Its speed follows CPU usage.")
+        caption.sizeToFit()
+        caption.setFrameOrigin(NSPoint(x: 20, y: 134))
+        picker.contentView?.addSubview(caption)
+        for (i, name) in ["Sprint", "Original"].enumerated() {
+            let x = 20 + i * 192
+            let preview = RunningCat(frame: NSRect(x: x, y: 59, width: 178, height: 58))
+            preview.bounds = NSRect(x: 0, y: 0, width: 93, height: 30)
+            preview.classic = i == 1
+            preview.wantsLayer = true
+            preview.layer?.cornerRadius = 8
+            preview.layer?.masksToBounds = true
+            picker.contentView?.addSubview(preview)
+            previews.append(preview)
+            let button = NSButton(radioButtonWithTitle: name, target: self, action: #selector(pickRunner(_:)))
+            button.tag = i
+            button.frame = NSRect(x: x, y: 18, width: 178, height: 27)
+            picker.contentView?.addSubview(button)
+            catButtons.append(button)
+            let tap = NSButton(frame: preview.frame)
+            tap.isTransparent = true
+            tap.setAccessibilityLabel(name)
+            tap.target = self
+            tap.tag = i
+            tap.action = #selector(pickRunner(_:))
+            picker.contentView?.addSubview(tap)
+        }
+        picker.center()
+        return picker
+    }
+
+    @objc func pickRunner(_ sender: NSButton) {
+        catPicker.selectItem(at: sender.tag)
+        selectCat()
+    }
+
+    @objc func showCats() {
+        cats.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        selectCat()
+        previews.forEach { $0.start() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        previews.forEach { $0.stop() }
+    }
+
     @objc func selectCat() {
         panel.cat.classic = catPicker.indexOfSelectedItem == 1
+        for button in catButtons { button.state = button.tag == catPicker.indexOfSelectedItem ? .on : .off }
         UserDefaults.standard.set(panel.cat.classic, forKey: "classicCat")
     }
 
     func setupChoices() {
         logoView.imageScaling = .scaleProportionallyUpOrDown
-        root.addSubview(logoView)
+        if background { root.addSubview(logoView) }
         logoPicker.addItems(withTitles: logos)
         logoPicker.selectItem(withTitle: UserDefaults.standard.string(forKey: "wordmark") ?? logos[0])
         logoPicker.target = self
@@ -180,9 +277,10 @@ final class Demo: NSObject, NSApplicationDelegate {
         catPicker.target = self
         catPicker.action = #selector(selectCat)
         for (name, picker) in [("Logo", logoPicker), ("Cat", catPicker)] {
+            if picker === logoPicker && !background { continue }
             let field = NSTextField(labelWithString: name)
             field.sizeToFit()
-            field.setFrameOrigin(NSPoint(x: picker.frame.minX - field.frame.width - 9, y: 442))
+            field.setFrameOrigin(NSPoint(x: picker.frame.minX - field.frame.width - 9, y: 494))
             root.addSubview(field)
             root.addSubview(picker)
         }
@@ -193,12 +291,14 @@ final class Demo: NSObject, NSApplicationDelegate {
     var loading = false
 
     @objc func showSettings() {
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         updateAnimation()
     }
 
     @objc func resumeBar() {
+        guard !usingSystem else { updateAnimation(); return }
         _ = panel.present()
         updateAnimation()
         panel.tick()
@@ -217,12 +317,13 @@ final class Demo: NSObject, NSApplicationDelegate {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        for (index, name) in styles.enumerated() {
+        for (index, name) in (styles + ["Default macOS"]).enumerated() {
             let option = menu.addItem(withTitle: name, action: #selector(selectStyle(_:)), keyEquivalent: "")
             option.tag = index
             option.target = self
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Choose Cat…", action: #selector(showCats), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit thisplay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         status = item
@@ -232,8 +333,9 @@ final class Demo: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
             object: nil, queue: .main) { [weak self] note in
             if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-               app.bundleIdentifier == "Toxblh.MTMR", self?.panel.active == true {
-                self?.resumeBar()
+               app.bundleIdentifier == "Toxblh.MTMR" {
+                if self?.usingSystem == true { self?.panel.pauseMTMR() }
+                else if self?.panel.active == true { self?.resumeBar() }
             }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification,
@@ -244,18 +346,64 @@ final class Demo: NSObject, NSApplicationDelegate {
                 name: name, object: nil)
         }
     }
+    @objc func pickSystem() { choose(systemIndex) }
     @objc func selectStyle(_ sender: NSMenuItem) { choose(sender.tag) }
+
+    private var changeTimer: Timer?
+    private func apply(_ sample: Snapshot) {
+        let before = hardware.data
+        let now = ProcessInfo.processInfo.systemUptime
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        var changes: [String: MeterChange] = [:]
+        changes["5H"] = MeterChange(from: before?.quota.fiveHour?.pct, to: sample.quota.fiveHour?.pct, at: now, reduceMotion: reduced)
+        changes["7D"] = MeterChange(from: before?.quota.sevenDay?.pct, to: sample.quota.sevenDay?.pct, at: now, reduceMotion: reduced)
+        changes["CTX"] = MeterChange(from: before?.context, to: sample.context, at: now, reduceMotion: reduced)
+        changeTimer?.invalidate()
+        for row in rows + [hardware] {
+            row.changes = changes
+            row.data = sample
+        }
+        if before == nil { sweepLogo() }
+        guard !changes.isEmpty else { return }
+        changeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            let done = ProcessInfo.processInfo.systemUptime - now >= MeterChange.duration
+                || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            if done { timer.invalidate() }
+            for row in self.rows + [self.hardware] {
+                if done { row.changes.removeAll() }
+                if row === self.hardware || self.window.isVisible { row.needsDisplay = true }
+            }
+        }
+    }
+
+    private var sweepTimer: Timer?
+    private func sweepLogo() {
+        guard hardware.data?.quota.fiveHour == nil, panel.active,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let start = ProcessInfo.processInfo.systemUptime
+        sweepTimer?.invalidate()
+        sweepTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 24, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            let phase = (ProcessInfo.processInfo.systemUptime - start) / 1.5
+            let done = phase >= 1 || !self.panel.active || self.hardware.data?.quota.fiveHour != nil
+                || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            self.hardware.sheen = done ? nil : phase
+            self.hardware.needsDisplay = true
+            if done { timer.invalidate() }
+        }
+    }
 
     var animation: Timer?
     func updateAnimation() {
         animation?.invalidate()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              hardware.styleIndex == 4 || window.isVisible else { return }
+              selected == 4 || window.isVisible else { return }
         animation = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             if self.window.isVisible && !self.window.isMiniaturized { self.rows[4].needsDisplay = true }
-            else if self.hardware.styleIndex != 4 { timer.invalidate() }
-            if self.hardware.styleIndex == 4 { self.hardware.needsDisplay = true }
+            else if self.selected != 4 { timer.invalidate() }
+            if self.selected == 4 { self.hardware.needsDisplay = true }
         }
     }
 
@@ -270,9 +418,19 @@ final class Demo: NSObject, NSApplicationDelegate {
             try? FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? String(i).write(to: styleFile, atomically: true, encoding: .utf8)
         }
-        hardware.styleIndex = i
+        let previous = selected
+        selected = i
+        if usingSystem {
+            panel.pauseMTMR()
+            panel.useSystemBar()
+        } else {
+            hardware.styleIndex = i
+            if previous == systemIndex && !exporting { _ = panel.present() }
+        }
+        systemButton.title = (usingSystem ? "✓  " : "") + "06    Default macOS"
+
         hardware.needsDisplay = true
-        for option in status?.menu?.items.dropFirst(3).prefix(styles.count) ?? [] {
+        for option in status?.menu?.items.dropFirst(3).prefix(styles.count + 1) ?? [] {
             option.state = option.tag == i ? .on : .off
         }
         updateAnimation()
@@ -294,17 +452,18 @@ final class Demo: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window.title = "thisplay • Touch Bar"
+        window.title = "thisplay • Touch Bar Styles"
         window.contentView = root
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
         root.wantsLayer = true
         root.layer?.backgroundColor = NSColor(white: 0.09, alpha: 1).cgColor
-        if background { setupChoices() } else { text("thisplay", 428, 21, .white) }
+        if !exporting { setupChoices() }
+        if !background { text("thisplay", 480, 21, .white) }
         text(background ? "Select a style. Closing this window keeps the Touch Bar running. 🔒 locks your Mac."
-                        : "Select a row to update the Touch Bar. Close to exit. Lock buttons lock your Mac.", 404, 13, muted)
+                        : "Select a row to update the Touch Bar. Close to exit. Lock buttons lock your Mac.", 456, 13, muted)
         for (i, row) in rows.enumerated() {
-            let y = CGFloat(331 - i * 72)
+            let y = CGFloat(383 - i * 72)
             text(String(format: "%02d    ", i + 1) + styles[i], y + 37, 12, i == 1 ? mint : muted)
             row.setFrameOrigin(NSPoint(x: 32, y: y))
             row.wantsLayer = true
@@ -313,20 +472,33 @@ final class Demo: NSObject, NSApplicationDelegate {
             row.select = { [weak self] in self?.choose(i) }
             root.addSubview(row)
         }
-        text("5H   Rolling usage                7D   Weekly quota used                CTX   Estimated context used", 13, 11, muted)
+        systemButton.frame = NSRect(x: 26, y: 36, width: 182, height: 34)
+        systemButton.bezelStyle = .rounded
+        systemButton.tag = systemIndex
+        systemButton.target = self
+        systemButton.action = #selector(pickSystem)
+        root.addSubview(systemButton)
+        let hint = NSTextField(labelWithString: "Use the system layout. Switch back from the thisplay menu bar icon.")
+        hint.font = .systemFont(ofSize: 12)
+        hint.textColor = muted
+        hint.sizeToFit()
+        hint.setFrameOrigin(NSPoint(x: 216, y: 47))
+        root.addSubview(hint)
+        text("5H   Plan quota                     7D   Weekly quota used                CTX   Estimated context used", 13, 11, muted)
         let saved = (try? String(contentsOf: styleFile, encoding: .utf8)).flatMap { Int($0) } ?? 1
         if background { setupBackground() }
-        choose(rows.indices.contains(saved) ? saved : 1)
+        choose((0...systemIndex).contains(saved) && !exporting ? saved : (exporting ? 3 : 1))
         window.center()
-        hardware.select = { [weak self] in self?.showSettings() }
+        panel.pickStyle = { [weak self] in self?.showSettings() }
+        panel.pickCat = { [weak self] in self?.showCats() }
         if !CommandLine.arguments.contains("--login") { showSettings() }
         if !exporting {
-            if !panel.present() {
+            if !usingSystem && !panel.present() {
                 let alert = NSAlert()
                 alert.messageText = "System Touch Bar unavailable. Showing the window only."
                 alert.runModal()
             }
-            Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.panel.tick() }
+            Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.panel.tick(); self?.sweepLogo() }
         }
         refresh()
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.refresh() }
@@ -353,7 +525,7 @@ final class Demo: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.async {
                     self.loading = false
                     self.window.title = "thisplay • " + (sample.model ?? "No recent session")
-                    for row in self.rows + [self.hardware] { row.data = sample }
+                    self.apply(sample)
                     if self.exporting { self.exportPreview() }
                 }
             } catch {
@@ -380,6 +552,7 @@ final class Demo: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !background }
 }
 
+#if !TESTING
 @main
 struct Main {
     static func main() {
@@ -390,3 +563,4 @@ struct Main {
         withExtendedLifetime(delegate) { app.run() }
     }
 }
+#endif

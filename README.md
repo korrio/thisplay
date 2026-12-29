@@ -9,12 +9,24 @@ See how much of your Codex quota you've used, check the context window, and adju
 **thisplay reads local Codex sessions every 30 seconds.** ChatGPT conversation history is a separate, optional import. The app cannot show a live ChatGPT web message limit.
 
 <p align="center">
-  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles shown with example values of 32% for five hours, 46% for seven days and approximately 72% for context">
+  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles shown with example values of the rainbow wordmark, 46% for seven days and approximately 72% for context">
 </p>
 
 *Style preview with sample data. The installed app also includes logo and cat selectors.*
 
-## Build and open the app
+## Download and install
+
+**[Download thisplay 1.0.0 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.0/thisplay-1.0.0-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.0)
+
+Requires a MacBook Pro with a Touch Bar running macOS 14 or later. The universal disk image includes Apple silicon and Intel builds. No Terminal, Xcode or separate Node installation is needed.
+
+1. Quit any previous copy of thisplay and open the downloaded DMG.
+2. Drag **thisplay** to **Applications** and eject the disk image.
+3. Launch **thisplay** from Applications. Click its menu bar icon to choose a style.
+
+**First launch:** This is an ad-hoc signed community build without Apple notarization. If macOS reports an unidentified developer, see [Apple’s first-open instructions](https://support.apple.com/en-us/102445). Only use **System Settings → Privacy & Security → Open Anyway** after confirming that you trust the download. Do not override a malware or damage warning.
+
+## Build from source
 
 You'll need a MacBook Pro with a Touch Bar, macOS 14 or later, Xcode Command Line Tools, and a standalone Node.js distribution with npm. The build was tested on Apple silicon with Node 20.19.5 installed through nvm. The build script expects Node's license alongside the distribution and checks for external dynamic libraries.
 
@@ -31,9 +43,14 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 
 ## Using thisplay
 
-- Tap the usage area or click the menu bar icon to open settings. Choose **Text**, **Continuous**, **Segmented**, **Rainbow** or **Aurora**. Aurora animates the color inside the measured portion of each bar.
+![Example weekly quota animation](docs/images/percentage.gif)
+
+- Tap a graph or click the menu bar icon to open the Touch Bar style picker. Choose **Text**, **Continuous**, **Segmented**, **Rainbow** or **Aurora**. Aurora animates the color inside the measured portion of each bar.
+- When a displayed percentage changes, its bar eases to the new value. A brief highlight and ↑ or ↓ show the direction, even for a one-point change. Reduce Motion turns off these transitions.
+- Choose **06 Default macOS** to release the Touch Bar back to the system. Use the thisplay menu bar icon to restore a custom style. Your selection persists across launches.
+- Tap the cat to open **Choose a cat** with live Sprint and Original previews. The menu bar also has a **Choose Cat** command.
 - Choose a wordmark under **Logo** and a running animation under **Cat**. **Original** restores the first design in either menu.
-- The five left buttons adjust brightness, volume and mute. The rightmost lock button locks your Mac with Control–Command–Q. macOS may request Accessibility or Automation access for these controls.
+- The date next to the cat follows your Mac’s local time zone. The five left buttons adjust brightness, volume and mute. The rightmost lock button locks your Mac with Control–Command–Q. macOS may request Accessibility or Automation access for these controls.
 - Close settings to keep the bar running. To start automatically, add `thisplay.app` to **Open at Login** in System Settings. Use **Quit thisplay** to exit.
 
 The app uses a private AppKit interface to keep the strip visible across applications. A macOS update could change that behavior. It temporarily closes MTMR if running and attempts to reopen it on normal exit. Select **Restore Touch Bar** if the strip disappears after wake. System display sleep and dimming still apply.
@@ -42,7 +59,7 @@ The app uses a private AppKit interface to keep the strip visible across applica
 
 | Meter | What it measures |
 | --- | --- |
-| **5H** | Percentage used in the five-hour Codex quota window. If absent, the bar shows local tokens from the last five hours, including cached input. |
+| **5H** | Percentage used in the five-hour Codex quota window. Without a sample, a rainbow thisplay wordmark appears with a subtle light sweep. Local token totals remain available via `npm run status`. |
 | **7D** | Percentage used in the weekly Codex quota window. A dash means there is no unexpired sample. |
 | **CTX** | Approximate context usage from the latest request's total tokens divided by its reported context window. Background review calls are excluded from this estimate. |
 | **CPU** | System-wide CPU activity between samples, shown beside the cat. |
@@ -74,7 +91,7 @@ Keep session logs, exports and local caches out of Git. To uninstall the native 
 
 ## Development
 
-Run `npm test` to exercise the collector, import logic and MTMR preset merging using temporary fixtures. The native app lives in `native/`. The shared collector is in `scripts/codex.js`.
+Run `npm test` to exercise the collector, import logic and MTMR preset merging using temporary fixtures. Run `npm run release:mac` to compile both architectures, run the Swift transition tests, verify the pinned Node downloads and package a disk image and checksum under `build/`. The native app lives in `native/`. The shared collector is in `scripts/codex.js`.
 
 The [optional widgets](docs/widgets.md) include SwiftBar, Übersicht and an alternative MTMR layout inherited from [Claude Status Touch Bar](https://github.com/korrio/claude-status-touch-bar). They have a separate installer.
 

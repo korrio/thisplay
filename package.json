@@ -6,9 +6,10 @@
     "status": "node scripts/codex.js live",
     "provider": "bash scripts/provider.sh",
     "chatgpt-import": "node scripts/codex.js import",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "preview": "bash scripts/preview-touchbar.sh",
-    "build:mac": "bash scripts/build-thisplay.sh"
+    "build:mac": "bash scripts/build-thisplay.sh",
+    "release:mac": "bash scripts/release-mac.sh"
   },
   "keywords": [],
   "author": "korrio",

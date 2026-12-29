@@ -15,7 +15,7 @@ if [ "$#" -eq 0 ]; then
     exit 0
   fi
 fi
-if [ "$root/native/Cat.swift" -nt "$bin" ] || [ ! -x "$bin" ] || [ "$root/native/Preview.swift" -nt "$bin" ] || [ "$root/native/Hardware.swift" -nt "$bin" ]; then
+if [ "$root/native/MeterChange.swift" -nt "$bin" ] || [ "$root/native/Cat.swift" -nt "$bin" ] || [ ! -x "$bin" ] || [ "$root/native/Preview.swift" -nt "$bin" ] || [ "$root/native/Hardware.swift" -nt "$bin" ]; then
   # Some Command Line Tools upgrades leave two identical SwiftBridging maps.
   # Hide the older duplicate only for this compiler process.
   maps="$(xcode-select -p)/usr/include/swift"
@@ -24,9 +24,9 @@ if [ "$root/native/Cat.swift" -nt "$bin" ] || [ ! -x "$bin" ] || [ "$root/native
     : > "$dir/empty.map"
     node -e 'console.log(JSON.stringify({version:0,roots:[{type:"file",name:process.argv[1],"external-contents":process.argv[2]}]}))' \
       "$maps/module.modulemap" "$dir/empty.map" > "$dir/overlay.json"
-    xcrun swiftc -vfsoverlay "$dir/overlay.json" "$root/native/Preview.swift" "$root/native/Hardware.swift" "$root/native/Cat.swift" -o "$bin.new"
+    xcrun swiftc -vfsoverlay "$dir/overlay.json" "$root/native/Preview.swift" "$root/native/Hardware.swift" "$root/native/Cat.swift" "$root/native/MeterChange.swift" -o "$bin.new"
   else
-    xcrun swiftc "$root/native/Preview.swift" "$root/native/Hardware.swift" "$root/native/Cat.swift" -o "$bin.new"
+    xcrun swiftc "$root/native/Preview.swift" "$root/native/Hardware.swift" "$root/native/Cat.swift" "$root/native/MeterChange.swift" -o "$bin.new"
   fi
   mv "$bin.new" "$bin"
 fi

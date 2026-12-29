@@ -6,9 +6,25 @@ final class HardwareBar {
     let bar = NSTouchBar()
     let item = NSCustomTouchBarItem(identifier: .init("local.codex.strip"))
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 1004, height: 30))
-    let time = NSTextField(labelWithString: "")
+    let dateLabel = NSTextField(labelWithString: "")
     let cat = RunningCat(frame: NSRect(x: 312, y: 0, width: 93, height: 30))
     var active = false
+    var pickCat: (() -> Void)?
+    var pickStyle: (() -> Void)?
+    let catButton = NSButton()
+    let styleButton = NSButton()
+
+    @objc func openCats() { pickCat?() }
+    @objc func openStyles() { pickStyle?() }
+
+    func addTarget(_ button: NSButton, _ rect: NSRect, _ title: String, _ action: Selector) {
+        button.frame = rect
+        button.isTransparent = true
+        button.setAccessibilityLabel(title)
+        button.target = self
+        button.action = action
+        view.addSubview(button)
+    }
     private var restoreURL: URL?
 
     init(_ strip: Strip) {
@@ -31,11 +47,15 @@ final class HardwareBar {
             view.addSubview(button)
         }
         view.addSubview(cat)
-        time.frame = NSRect(x: controlsEnd + 97, y: 5, width: 56, height: 20)
-        time.alignment = .center
-        time.textColor = .white
-        time.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
-        view.addSubview(time)
+        addTarget(catButton, cat.frame, "Choose cat", #selector(openCats))
+        var graph = strip.frame
+        graph.size.width = strip.lock.frame.minX
+        addTarget(styleButton, graph, "Choose Touch Bar style", #selector(openStyles))
+        dateLabel.frame = NSRect(x: controlsEnd + 97, y: 6, width: 56, height: 20)
+        dateLabel.alignment = .center
+        dateLabel.textColor = .white
+        dateLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        view.addSubview(dateLabel)
         tick()
         item.view = view
         bar.templateItems = [item]
@@ -44,8 +64,9 @@ final class HardwareBar {
 
     func tick() {
         let format = DateFormatter()
-        format.dateFormat = "HH:mm"
-        time.stringValue = format.string(from: Date())
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "d MMM"
+        dateLabel.stringValue = format.string(from: Date())
     }
 
     @objc func media(_ sender: NSButton) {
@@ -66,23 +87,30 @@ final class HardwareBar {
         typealias Present = @convention(c) (AnyClass, Selector, NSTouchBar, Int, NSString?) -> Void
         let show = unsafeBitCast(method_getImplementation(method), to: Present.self)
         show(NSTouchBar.self, sel, bar, 1, nil)
-        // MTMR re-presents its own bar on every foreground application change.
-        // Only suspend an instance already running when this preview starts.
-        if let mtmr = NSRunningApplication.runningApplications(withBundleIdentifier: "Toxblh.MTMR").first,
-           let url = mtmr.bundleURL, mtmr.terminate() {
-            restoreURL = url
-        }
+        pauseMTMR()
         cat.start()
         active = true
         return true
     }
 
-    func dismiss() {
+    // MTMR otherwise re-presents its own bar on each app switch.
+    func pauseMTMR() {
+        if let mtmr = NSRunningApplication.runningApplications(withBundleIdentifier: "Toxblh.MTMR").first,
+           let url = mtmr.bundleURL, mtmr.terminate() {
+            restoreURL = url
+        }
+    }
+
+    func useSystemBar() {
         guard active else { return }
         let sel = NSSelectorFromString("minimizeSystemModalTouchBar:")
         _ = NSTouchBar.perform(sel, with: bar)
         cat.stop()
         active = false
+    }
+
+    func dismiss() {
+        useSystemBar()
         if let url = restoreURL {
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
