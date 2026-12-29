@@ -55,7 +55,16 @@ final class Strip: NSView {
         addSubview(lock)
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func mouseDown(with event: NSEvent) { select?() }
+    static let logoWidth: CGFloat = 125
+    var about: (() -> Void)?
+    override func mouseDown(with event: NSEvent) {
+        let x = convert(event.locationInWindow, from: nil).x
+        if data != nil && data?.quota.fiveHour == nil && x < Self.logoWidth {
+            about?()
+        } else {
+            select?()
+        }
+    }
 
     @objc func lockScreen() {
         let task = Process()
@@ -267,7 +276,14 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func setupChoices() {
         logoView.imageScaling = .scaleProportionallyUpOrDown
-        if background { root.addSubview(logoView) }
+        if background {
+            root.addSubview(logoView)
+            let button = NSButton(title: "About thisplay", target: self, action: #selector(showAbout))
+            button.frame = logoView.frame
+            button.isTransparent = true
+            button.toolTip = "About thisplay"
+            root.addSubview(button)
+        }
         logoPicker.addItems(withTitles: logos)
         logoPicker.selectItem(withTitle: UserDefaults.standard.string(forKey: "wordmark") ?? logos[0])
         logoPicker.target = self
@@ -305,6 +321,11 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refresh()
     }
 
+    @objc func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "thisplay"])
+    }
+
     func setupBackground() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let icon = NSImage(named: NSImage.applicationIconName)
@@ -324,6 +345,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Choose Cat…", action: #selector(showCats), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "About thisplay", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit thisplay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         status = item
@@ -351,6 +373,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var changeTimer: Timer?
     private func apply(_ sample: Snapshot) {
+        panel.logoButton.isHidden = sample.quota.fiveHour != nil
         let before = hardware.data
         let now = ProcessInfo.processInfo.systemUptime
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -469,6 +492,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             row.wantsLayer = true
             row.layer?.cornerRadius = 7
             row.layer?.masksToBounds = true
+            row.about = { [weak self] in self?.showAbout() }
             row.select = { [weak self] in self?.choose(i) }
             root.addSubview(row)
         }
@@ -489,6 +513,7 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if background { setupBackground() }
         choose((0...systemIndex).contains(saved) && !exporting ? saved : (exporting ? 3 : 1))
         window.center()
+        panel.showAbout = { [weak self] in self?.showAbout() }
         panel.pickStyle = { [weak self] in self?.showSettings() }
         panel.pickCat = { [weak self] in self?.showCats() }
         if !CommandLine.arguments.contains("--login") { showSettings() }

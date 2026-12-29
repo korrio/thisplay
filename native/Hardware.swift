@@ -13,6 +13,10 @@ final class HardwareBar {
     var pickCat: (() -> Void)?
     var pickStyle: (() -> Void)?
     let catButton = NSButton()
+    var showAbout: (() -> Void)?
+    let logoButton = NSButton()
+    @objc func openAbout() { showAbout?() }
+
     let styleButton = NSButton()
 
     @objc func openCats() { pickCat?() }
@@ -52,6 +56,10 @@ final class HardwareBar {
         var graph = strip.frame
         graph.size.width = strip.lock.frame.minX
         addTarget(styleButton, graph, "Choose Touch Bar style", #selector(openStyles))
+        var logo = graph
+        logo.size.width = Strip.logoWidth
+        logoButton.isHidden = true
+        addTarget(logoButton, logo, "About thisplay", #selector(openAbout))
         for (field, y) in [(dateLabel, 15), (yearLabel, 0)] {
             field.frame = NSRect(x: controlsEnd + 97, y: y, width: 56, height: 15)
             field.alignment = .center

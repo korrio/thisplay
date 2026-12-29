@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="native/Assets/thisplay-Rainbow.png" width="310" alt="thisplay">
+  <img src="docs/images/cover.png" width="100%" alt="thisplay">
 </p>
 
 # thisplay · ChatGPT and Codex for the MacBook Pro Touch Bar
@@ -8,15 +8,9 @@ See how much of your Codex quota you've used, check the context window, and adju
 
 **thisplay reads local Codex sessions every 30 seconds.** ChatGPT conversation history is a separate, optional import. The app cannot show a live ChatGPT web message limit.
 
-<p align="center">
-  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles shown with example values of the rainbow wordmark, 46% for seven days and approximately 72% for context">
-</p>
-
-*Style preview with sample data. The installed app also includes logo and cat selectors.*
-
 ## Download and install
 
-**[Download thisplay 1.0.1 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.1/thisplay-1.0.1-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.1)
+**[Download thisplay 1.0.2 for macOS](https://github.com/korrio/thisplay/releases/download/v1.0.2/thisplay-1.0.2-universal.dmg)** · [Release notes and SHA-256](https://github.com/korrio/thisplay/releases/tag/v1.0.2)
 
 Requires a MacBook Pro with a Touch Bar running macOS 14 or later. The universal disk image includes Apple silicon and Intel builds. No Terminal, Xcode or separate Node installation is needed.
 
@@ -43,8 +37,15 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 
 ## Using thisplay
 
+<p align="center">
+  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles shown with example values of the rainbow wordmark, 46% for seven days and approximately 72% for context">
+</p>
+
+*Style preview with sample data. The installed app also includes logo and cat selectors.*
+
 ![Example weekly quota animation](docs/images/percentage.gif)
 
+- Tap the wordmark on the Touch Bar or click it in Settings to open **About thisplay**. You can also open it from the menu bar.
 - Tap a graph or click the menu bar icon to open the Touch Bar style picker. Choose **Text**, **Continuous**, **Segmented**, **Rainbow** or **Aurora**. Aurora animates the color inside the measured portion of each bar.
 - When a displayed percentage changes, its bar eases to the new value. A brief highlight and ↑ or ↓ show the direction, even for a one-point change. Reduce Motion turns off these transitions.
 - Choose **06 Default macOS** to release the Touch Bar back to the system. Use the thisplay menu bar icon to restore a custom style. Your selection persists across launches.

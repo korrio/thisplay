@@ -1,6 +1,6 @@
 {
   "name": "thisplay",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "scripts": {
     "install_widgets": "bash scripts/install.sh",
     "status": "node scripts/codex.js live",
