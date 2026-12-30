@@ -55,7 +55,36 @@ final class Strip: NSView {
         addSubview(lock)
     }
     required init?(coder: NSCoder) { fatalError() }
-    static let logoWidth: CGFloat = 125
+    private static let aquario = Bundle.main.image(forResource: "aquario.png") ??
+        NSImage(contentsOfFile: "native/Assets/aquario.png")
+    private static let animationRect = NSRect(x: 134, y: 3, width: 128, height: 24)
+    static let logoWidth: CGFloat = aquario == nil ? 125 : animationRect.maxX
+    var aquarioFrame = 25 {
+        didSet {
+            if oldValue != aquarioFrame && data?.quota.fiveHour == nil {
+                setNeedsDisplay(Self.animationRect)
+            }
+        }
+    }
+
+    // The first 0.8s types the name at 30 fps. The two final poses blink the cursor.
+    static func frameIndex(at time: TimeInterval) -> Int {
+        let tick = Int(time * 30) % 120
+        if tick < 24 { return tick }
+        if tick < 42 { return 24 }
+        return ((tick - 42) / 15).isMultiple(of: 2) ? 25 : 24
+    }
+
+    private func drawAquario() {
+        guard let image = Self.aquario else { return }
+        pill(NSRect(x: 125, y: 5, width: 1, height: 20), muted, 0)
+        let height = image.size.height / 26
+        let source = NSRect(x: 0, y: CGFloat(25 - aquarioFrame) * height,
+                            width: image.size.width, height: height)
+        image.draw(in: Self.animationRect, from: source, operation: .sourceOver, fraction: 1,
+                   respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
+    }
+
     var about: (() -> Void)?
     override func mouseDown(with event: NSEvent) {
         let x = convert(event.locationInWindow, from: nil).x
@@ -89,7 +118,7 @@ final class Strip: NSView {
         let y = row ?? 7
         let size: CGFloat = stacked ? 11 : 13
         let start = x + 35
-        let length = stacked ? bounds.width - 105 - start : 92
+        let length = stacked ? max(0, lock.frame.minX - 63 - start) : 92
         label(name, x, y, size, muted)
         guard let value else { label("—", start, y, size); return }
         let change = changes[name]
@@ -177,8 +206,9 @@ final class Strip: NSView {
             meter(8, "5H", q.pct, .systemBlue)
         } else {
             drawLogo()
+            drawAquario()
         }
-        let column: CGFloat = data.quota.fiveHour == nil ? 131 : 208
+        let column: CGFloat = data.quota.fiveHour == nil ? Self.logoWidth + 10 : 208
         meter(column, "7D", data.quota.sevenDay?.pct, mint, row: 0)
         meter(column, "CTX", data.context, violet, row: 15)
     }
@@ -401,7 +431,10 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             row.changes = changes
             row.data = sample
         }
-        if before == nil { sweepLogo() }
+        if before == nil || (before?.quota.fiveHour == nil) != (sample.quota.fiveHour == nil) {
+            sweepLogo()
+            updateAnimation()
+        }
         guard !changes.isEmpty else { return }
         changeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
@@ -435,13 +468,24 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var animation: Timer?
     func updateAnimation() {
         animation?.invalidate()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-              selected == 4 || window.isVisible else { return }
-        animation = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] timer in
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            for row in rows + [hardware] { row.aquarioFrame = 25 }
+            return
+        }
+        let showLogo = hardware.data?.quota.fiveHour == nil
+        guard window.isVisible || (panel.active && (showLogo || selected == 4)) else { return }
+        animation = Timer.scheduledTimer(withTimeInterval: 1.0 / (showLogo ? 30 : 20), repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
-            if self.window.isVisible && !self.window.isMiniaturized { self.rows[4].needsDisplay = true }
-            else if self.selected != 4 { timer.invalidate() }
-            if self.selected == 4 { self.hardware.needsDisplay = true }
+            let preview = self.window.isVisible && !self.window.isMiniaturized
+            let live = self.panel.active && !self.usingSystem
+            guard preview || live else { timer.invalidate(); return }
+            if showLogo {
+                let index = Strip.frameIndex(at: ProcessInfo.processInfo.systemUptime)
+                if preview { for row in self.rows { row.aquarioFrame = index } }
+                if live { self.hardware.aquarioFrame = index }
+            }
+            if preview { self.rows[4].needsDisplay = true }
+            if live && self.selected == 4 { self.hardware.needsDisplay = true }
         }
     }
 
@@ -540,6 +584,8 @@ final class Demo: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.panel.tick(); self?.sweepLogo() }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.updateAnimation() }
         refresh()
         Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.refresh() }
     }

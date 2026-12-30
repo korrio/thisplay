@@ -38,12 +38,14 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 ## Using thisplay
 
 <p align="center">
-  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles shown with example values of the rainbow wordmark, 46% for seven days and approximately 72% for context">
+  <img src="docs/images/styles.png" width="724" alt="Five Touch Bar styles with thisplay and Aquario beside stacked 7D and CTX meters. Rainbow is selected.">
 </p>
 
-*Style preview with sample data. The installed app also includes logo and cat selectors.*
+**Preview from the main branch.** When no five-hour quota is available, Aquario types out beside the thisplay logo. The weekly and context bars shrink to fit. The animation below uses sample data and shows weekly usage rising from 36% to 46%.
 
-![Example weekly quota animation](docs/images/percentage.gif)
+Build from source to try this layout. The v1.0.4 downloads above use the previous layout.
+
+![Rainbow Touch Bar with the Aquario type-on animation and a weekly quota update from 36% to 46%](docs/images/percentage.gif)
 
 - Tap the wordmark on the Touch Bar or click it in Settings to open **About thisplay**. You can also open it from the menu bar.
 - Tap a graph or click the menu bar icon to open the Touch Bar style picker. Choose **Text**, **Continuous**, **Segmented**, **Rainbow** or **Aurora**. Aurora animates the color inside the measured portion of each bar.
@@ -55,7 +57,7 @@ Run a Codex session on this Mac to populate the meters. The first scan may take 
 ### Running cat
 
 The cat runs faster as CPU usage rises. This preview loops at a fixed speed.
-- Tap the cat to open **Choose a cat** with live Sprint and Original previews. The menu bar also has a **Choose Cat** command.
+- Tap the cat to open **Choose a cat** with live previews of Sprint, Original, RunCat Style and Rainbow Comet. The menu bar also has a **Choose Cat** command.
 - Choose a wordmark under **Logo** and a running animation under **Cat**. **Original** restores the first design in either menu.
 
 ### Controls and startup
@@ -69,7 +71,7 @@ The app uses a private AppKit interface to keep the strip visible across applica
 
 | Meter | What it measures |
 | --- | --- |
-| **5H** | Percentage used in the five-hour Codex quota window. Without a sample, a rainbow thisplay wordmark appears with a subtle light sweep. Local token totals remain available via `npm run status`. |
+| **5H** | Percentage used in the five-hour Codex quota window. Without a sample, the thisplay wordmark appears beside a divider and the [Aquario animation](https://spinbase-animation.web.app/aquario-loading.json). The stacked charts resize to fit. Reduce Motion keeps the logos still. Local token totals remain available via `npm run status`. |
 | **7D** | Percentage used in the weekly Codex quota window. A dash means there is no unexpired sample. |
 | **CTX** | Approximate context usage from the latest request's total tokens divided by its reported context window. Background review calls are excluded from this estimate. |
 | **CPU** | System-wide CPU activity between samples, shown beside the cat. |

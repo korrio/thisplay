@@ -22,7 +22,7 @@ if otool -L "$node" | tail -n +2 | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Lib
 fi
 cp "$node" "$app/Contents/Helpers/node"
 cp "$(dirname "$node")/../LICENSE" "$app/Contents/Resources/Node-LICENSE"
-cp native/Assets/TouchGPT.png native/Assets/touchGPT-*.png native/Assets/thisplay-{Rainbow,Mint,Pastel}.png scripts/codex.js LICENSE "$app/Contents/Resources/"
+cp native/Assets/aquario.png native/Assets/TouchGPT.png native/Assets/touchGPT-*.png native/Assets/thisplay-{Rainbow,Mint,Pastel}.png scripts/codex.js LICENSE "$app/Contents/Resources/"
 codesign --force -s - "$app/Contents/Helpers/node"
 codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
